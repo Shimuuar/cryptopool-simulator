@@ -289,6 +289,65 @@ money ConstantProduct::computeD(const AMMState& st) const {
 
 
 // ----------------------------------------------------------------
+// -- Curve: concentrated CP
+// ----------------------------------------------------------------
+
+ConcentratedCP::ConcentratedCP(money _A) :
+    A(_A)
+{}
+ConcentratedCP::ConcentratedCP(const JSON::ref& json)
+{
+    if( json.contains("A") ) {
+        A = json["A"];
+    } else if( json.contains("a") ) {
+        A = json["a"];
+    } else {
+        throw std::runtime_error("Missing A parameter for Stableswap curve");
+    }
+}
+static Factory<Curve>::Register<ConcentratedCP> reg_concentrated_cp("concentrated_cp");
+
+money ConcentratedCP::computeY(const AMMState& st, money x0, int i, int j) const {
+    TokensXP xp(st);
+    money D = computeD(st);
+    money x = x0 * st.price[i] / D;
+    // Initial approximation for y
+    money y = 0.25 / x;
+    for (int i=0; i < 255; i++) {
+        money dy = -1.0/2.0*(pow(A, 2)*pow(x + y, 2) - 4*x*y*(2*pow(A, 2) - 1) + 4*x*y*(4*pow(A, 2)*x*y - pow(x + y, 2)))/(pow(A, 2)*(x + y) - 4*x*y*(-2*pow(A, 2)*x + x + y) - 2*x*(2*pow(A, 2) - 1) + 2*x*(4*pow(A, 2)*x*y - pow(x + y, 2)));
+        if( mabs(dy) / y < 1e-12 ) {
+            return (y + dy) * D / st.price[j];
+        }
+        y += dy;
+    }
+    throw std::logic_error("ConcentratedCP::computeY: did not converge");
+}
+
+void ConcentratedCP::computeXPforP(const AMMState& st, money P, TokensXP& x) const {
+    throw std::runtime_error("CCP");
+}
+
+money ConcentratedCP::computeP(const AMMState& st) const {
+    throw std::runtime_error("CCP");
+}
+
+money ConcentratedCP::computeXcp(const AMMState& st) const {
+    throw std::runtime_error("CCP");
+}
+
+money ConcentratedCP::computeD(const AMMState& st) const {
+    TokensXP xp(st);
+    money x  = xp[0];
+    money y  = xp[1];
+    money D2 =
+        4*x*y*(-4*pow(A, 2)*x*y + pow(x + y, 2))/(-8*pow(A, 2)*x*y + pow(A, 2)*pow(x + y, 2) + 4*x*y)
+        ;
+    assert(D2 > 0);
+    return sqrtl(D2);
+}
+
+
+// ----------------------------------------------------------------
 // -- AMM state
 // ----------------------------------------------------------------
 

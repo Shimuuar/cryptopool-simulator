@@ -17,7 +17,7 @@ endif
 
 # ----------------------------------------------------------------
 CXX           = g++
-CXXFLAGS      = -Wall -g -O2 -std=c++20 -I.. -Ivendored $(CFLAGS_PARQUET)
+CXXFLAGS      = -Wall -g -O0 -std=c++20 -I.. -Ivendored $(CFLAGS_PARQUET)
 LDFLAGS       = $(LIBS_PARQUET)
 CXXFLAGS_TEST = $(CXXFLAGS) -I. $(shell pkg-config --cflags gtest_main)
 LDFLAGS_TEST  = $(LDFLAGS) $(shell pkg-config --libs gtest_main)

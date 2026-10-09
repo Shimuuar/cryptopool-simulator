@@ -219,6 +219,7 @@ public:
     money A;
 };
 
+// Simple constant product curve
 class ConstantProduct : public Curve{
 public:
     explicit ConstantProduct();
@@ -231,6 +232,24 @@ public:
     virtual money computeXcp(const AMMState& st) const override;
     virtual money computeD(const AMMState& st)   const override;
 };
+
+// Curve which interpolates between stableswap and uniswap. A is
+// maximum loss relative to uniswap
+class ConcentratedCP : public Curve{
+public:
+    explicit ConcentratedCP(money _A);
+    explicit ConcentratedCP(const JSON::ref& json);
+    ~ConcentratedCP() = default;
+
+    virtual money computeY(const AMMState& st, money x, int i, int j) const override;
+    virtual void computeXPforP(const AMMState& st, money P, TokensXP& x) const override;
+    virtual money computeP(const AMMState& st)   const override;
+    virtual money computeXcp(const AMMState& st) const override;
+    virtual money computeD(const AMMState& st)   const override;
+public:
+    money A;
+};
+
 
 
 // Interface for computing fee _and_ boost rate. They seems to be
