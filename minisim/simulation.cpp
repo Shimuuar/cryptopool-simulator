@@ -21,6 +21,68 @@ static inline money mabs(money val) noexcept {
     return val >= 0 ? val : -val;
 }
 
+bool Curve::computeXPforPFee(const AMMState& st0, money P, const Fee& fee_model, TokensXP& xp, money ext_fee) const {
+    auto converged = [&](money P_marg) {
+        return mabs(P_marg - P) / P < 1e-9;
+    };
+    // Fee and price at initial point
+    money    P0  = computeP(st0);
+    AMMState st  = st0;
+    money    fee = fee_model.computeFee(st) + ext_fee;
+    if( P >= P0 / (1 - fee) ) {
+        for(int i = 0; i < 255; i++ ) {
+            computeXPforP(st, P * (1 - fee), xp);
+            st.xs[0]     = xp[0] / st.price[0];
+            st.xs[1]     = xp[1] / st.price[1];
+            fee          = fee_model.computeFee(st) + ext_fee;
+            money P_AMM  = computeP(st);
+            money P_marg = P_AMM / (1 - fee);
+            if( converged(P_marg) ) {
+                return true;
+            }
+        }
+        throw std::runtime_error("computeXPforPFee: convergence failed");
+    } else if ( P <= P0*(1 - fee) ) {
+        for(int i = 0; i < 20; i++ ) {
+            computeXPforP(st, P / (1 - fee), xp);
+            st.xs[0]     = xp[0] / st.price[0];
+            st.xs[1]     = xp[1] / st.price[1];
+            fee          = fee_model.computeFee(st) + ext_fee;
+            money P_AMM  = computeP(st);
+            money P_marg = P_AMM * (1 - fee);
+            if( converged(P_marg) ) {
+                return true;
+            }
+        }
+        std::cerr << st0 << std::endl;
+        std::cerr << "P = " << P << std::endl;
+        throw std::runtime_error("computeXPforPFee: convergence failed");
+    }
+    return false;
+}
+
+
+void Curve::computeStateForPrice(const AMMState& st0, money P, AMMState& st) const {
+    TokensXP xp;
+    computeXPforP(st0, P / st0.price[1], xp);
+    st.price = st0.price;
+    st.xs[0] = xp[0] / st0.price[0];
+    st.xs[1] = xp[1] / st0.price[1];
+}
+
+bool Curve::computeStateForPriceFee(const AMMState& st0, money P, const Fee& fee, AMMState& st, money ext_fee) const {
+    TokensXP xp;
+    if( computeXPforPFee(st0, P / st0.price[1], fee, xp, ext_fee) ) {
+        st.price = st0.price;
+        st.xs[0] = xp[0] / st0.price[0];
+        st.xs[1] = xp[1] / st0.price[1];
+        return true;
+    } else {
+        return false;
+    }
+}
+
+
 // ----------------------------------------------------------------
 // -- Curve
 // ----------------------------------------------------------------
@@ -62,26 +124,11 @@ static money newton_D_2(money A, const TokensXP &xx, money D0) {
 }
 
 static money newton_y(money A, const TokensXP& x, money D, int i) {
-    // ***
-    // This now uses stableswap invariant (because invariants are pluggable)
-    // ***
-    constexpr int N = 2;
-    A = A * N;
-    int other = 1 - i;
-    money c = D*D / (x[other] * N);
-    c = c * D / (A * N);
-    money b = x[other] + D / A - D;
-    money y_prev = 0;
-    money y = D;
-    for (size_t k = 0; k < 255; k++) {
-        y_prev = y;
-        y = (y*y + c) / (2 * y + b);
-        if (mabs(y - y_prev) <= 1e-12L) {
-            return y;
-        }
-    }
-    return y;  // XXX
-    throw std::logic_error("Did not converge");
+    const money y = x[1-i] / D;
+    //
+    const money b  = A / (2*y);
+    const money Ay = A*y - A + 0.5;
+    return D * b / (sqrtl(Ay*Ay + b) + Ay) / 2 / A;
 }
 
 static money get_p_2(const TokensXP& x, money D, money A) {
@@ -130,7 +177,7 @@ money Stableswap::computeY(const AMMState& st, money x, int i, int j) const {
     return ret;
 }
 
-void Stableswap::computeXforP(const AMMState& st, const money P, TokensXP& xp) const {
+void Stableswap::computeXPforP(const AMMState& st, const money P, TokensXP& xp) const {
     const money D = computeD(st);
     // We solve equation for X using Newton's method and we pick state
     // `st' as initial approximation. It certainly have correct
@@ -221,7 +268,7 @@ money ConstantProduct::computeY(const AMMState& st, money x, int i, int j) const
     return inv / x;
 }
 
-void ConstantProduct::computeXforP(const AMMState& st, money P, TokensXP& x) const {
+void ConstantProduct::computeXPforP(const AMMState& st, money P, TokensXP& x) const {
     TokensXP x0(st);
     money D     = sqrtl(x0[0] * x0[1]); // Not quite invariant
     money sqrtP = sqrtl(P);
@@ -278,8 +325,7 @@ FullAMMState::FullAMMState(const FullAMMState &state,
 // -- Trade parameters
 // ----------------------------------------------------------------
 
-Trade::Trade(Trade::Dir      trade,
-             money           amount,
+Trade::Trade(money           amount,
              int             ibuy,
              int             isell,
              const AMMState& amm,
@@ -288,14 +334,25 @@ Trade::Trade(Trade::Dir      trade,
 {
     i_buy  = ibuy;
     i_sell = isell;
-    if( trade == Trade::BUY ) {
-        buy  = amount;
-        sell = amm.xs[i_sell] - curve.computeY(amm, amm.xs[i_buy] + buy, i_buy, i_sell);
+    buy    = amount;
+    sell   = amm.xs[i_sell] - curve.computeY(amm, amm.xs[i_buy] + buy, i_buy, i_sell);
+}
+
+Trade::Trade(const AMMState& from, const AMMState& to)
+{
+    if( to.xs[0] > from.xs[0] ) {
+        buy    = to.xs[0] - from.xs[0];
+        sell   = from.xs[1] - to.xs[1];
+        i_buy  = 0;
+        i_sell = 1;
     } else {
-        sell = -amount;
-        buy  = amm.xs[i_buy] - curve.computeY(amm, amm.xs[i_sell] + sell, i_sell, i_buy);
+        buy    = to.xs[1] - from.xs[1];
+        sell   = from.xs[0] - to.xs[0];
+        i_buy  = 1;
+        i_sell = 0;
     }
 }
+
 
 Trade Trade::applyFee(money fee) const {
     Trade t(*this);
