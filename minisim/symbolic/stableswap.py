@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.15.2"
+__generated_with = "0.25.1"
 app = marimo.App(width="medium")
 
 
@@ -15,6 +15,7 @@ def _():
     import sympy
     import numpy as np
     import matplotlib.pyplot as plt
+
     return (
         Assignment,
         Eq,
@@ -33,13 +34,11 @@ def _():
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     # Deriving formulae for stableswap
 
     Note that implementation in minisim uses different implementation of scale for A than in original paper
-    """
-    )
+    """)
     return
 
 
@@ -67,7 +66,9 @@ def _(curve_paper_eq):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""Find set of values for $D$ which are used to check that we're implementing correct curve:""")
+    mo.md(r"""
+    Find set of values for $D$ which are used to check that we're implementing correct curve:
+    """)
     return
 
 
@@ -81,6 +82,7 @@ def _(A, curve_paper, solve, x, y):
             for rr in (r.evalf(),)
             if rr.is_real
         ]
+
     return (solve_for_D_numeric,)
 
 
@@ -95,13 +97,11 @@ def _(solve_for_D_numeric):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     ## Solving for D
 
     First we obtain analytic solution which is possible for cubic equation
-    """
-    )
+    """)
     return
 
 
@@ -121,13 +121,11 @@ def _(D, eq_D0, x, y):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     Note this is very conveninently depressed cubic equation:
 
     $$x^3 + px + q = 0$$
-    """
-    )
+    """)
     return
 
 
@@ -143,7 +141,9 @@ def _(D, Eq, eq_D, p, q):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""Discriminant of equation is:""")
+    mo.md(r"""
+    Discriminant of equation is:
+    """)
     return
 
 
@@ -156,7 +156,9 @@ def _(p_D, q_D, x, y):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""It's clearly negative for $A>1/2$. In this case we have single real root. Case $A<1/2$ is more complicated but we aren't really intereseted in it.""")
+    mo.md(r"""
+    It's clearly negative for $A>1/2$. In this case we have single real root. Case $A<1/2$ is more complicated but we aren't really intereseted in it.
+    """)
     return
 
 
@@ -192,8 +194,7 @@ def _(cbrt, q_D, sqrt_D):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     Now how does root looks in $s$,$Q$ variables:
 
     $$
@@ -202,8 +203,7 @@ def _(mo):
     Q &= \sqrt{\frac{x}{y}} + \sqrt{\frac{y}{x}}
     \end{aligned}
     $$
-    """
-    )
+    """)
     return
 
 
@@ -216,18 +216,15 @@ def _(Q, root_D, s, x, y):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     # Solving for $x$ given $y$, $D$
 
-    Note that we know that $x \propto D$ so we can make substitution: 
+    Note that we know that $x \propto D$ so we can make substitution:
 
     $$ x = \bar{x}D
     \qquad
-    y = \bar{y}D
-    $$
-    """
-    )
+    y = \bar{y}D$$
+    """)
     return
 
 
@@ -252,8 +249,7 @@ def _(eq_x, sqrt, x):
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     This is bad solution since for large $y$ we get catastrophic cancellation of form:
 
     $$\sqrt{x^2 + b} - x$$
@@ -264,15 +260,13 @@ def _(mo):
     \frac{(\sqrt{x^2 + b} - x)(\sqrt{x^2 + b} + x)}{\sqrt{x^2 + b} + x}
     = \frac{b}{\sqrt{x^2 + b} + x}
     $$
-    """
-    )
+    """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(
-        r"""
+    mo.md(r"""
     # Solving $x$, $y$ for $D$ and price
 
     We know expression for price:
@@ -299,14 +293,15 @@ def _(mo):
     = \frac{\partial P}{\partial x} + \frac{\partial P}{\partial y}\frac{dy}{dx}
     = \frac{\partial P}{\partial x} - \frac{1}{P}\frac{\partial P}{\partial y}
     $$
-    """
-    )
+    """)
     return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""Expression for price is simpler for `eq_D0`""")
+    mo.md(r"""
+    Expression for price is simpler for `eq_D0`
+    """)
     return
 
 
@@ -336,6 +331,7 @@ def _(Expr, Symbol, sympy):
         for k,v in new:
             r[k] = v
         return r
+
     return (cse_dict,)
 
 
@@ -361,6 +357,7 @@ def _(Assignment, Expr, Symbol, TopologicalSorter, sympy):
             ]
         ]
         return '\n'.join(code)
+
     return (codegen_c,)
 
 
@@ -374,7 +371,7 @@ def _():
 @app.cell
 def _(Symbol, create_expand_pow_optimization, cse_dict, dP_dx):
     dpdx_cse = cse_dict(cse_dict({
-    
+
         Symbol('dP_dx'): create_expand_pow_optimization(6)(dP_dx),
         #D3: D**3,
     }))
