@@ -7,6 +7,7 @@
 // Interface for generating detailed output
 class SimOuput {
 public:
+    SimOuput(int skip);
     virtual ~SimOuput();
     // Record single simulation point
     virtual void recordPoint(
@@ -17,11 +18,17 @@ public:
         money xcp_profit,
         money local_boost_rate
         ) = 0;
+protected:
+    // Return True if data point should be skipped
+    bool checkSkip();
+private:
+    int m_skip;
+    int m_skip_counter;
 };
 
 
 // Write output into JSON file
-std::unique_ptr<SimOuput> makeOutputJSON(const std::string& path, int skip);
+std::unique_ptr<SimOuput> makeOutputJSON(const std::string& path, int skip=1);
 
 // Write output into Apache Parquet file
-std::unique_ptr<SimOuput> makeOutputParquet(const std::string& path, int skip);
+std::unique_ptr<SimOuput> makeOutputParquet(const std::string& path, int skip=1);

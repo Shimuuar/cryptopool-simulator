@@ -13,8 +13,24 @@
 
 SimOuput::~SimOuput() {}
 
+SimOuput::SimOuput(int skip) :
+    m_skip(skip),
+    m_skip_counter(skip)
+{}
+
+bool SimOuput::checkSkip() {
+    m_skip_counter++;
+    if( m_skip_counter < m_skip ) {
+        return true;
+    }
+    m_skip_counter = 0;
+    return false;
+}
+
+
 // ----------------------------------------------------------------
 // -- JSON
+
 
 namespace {
     class SimOuputJSON : public SimOuput {
@@ -30,24 +46,14 @@ namespace {
             money local_boost_rate
         ) override;
     private:
-        const int m_skip;
-        int m_skip_cnt;
-
         FILE* m_file;
         int   m_rows = 0;
     };       
 }
 
 SimOuputJSON::SimOuputJSON(const std::string& name, int skip) :
-    m_skip(skip),
-    m_skip_cnt(skip)
+    SimOuput(skip)
 {
-    m_skip_cnt++;
-    if( m_skip_cnt < m_skip ) {
-        return;
-    }
-    m_skip_cnt = 0;
-    //
     m_file = fopen(name.c_str(), "w");
     if( !m_file ) {
         throw std::runtime_error("Cannot open file for detailed output");
@@ -69,6 +75,9 @@ void SimOuputJSON::recordPoint(
     money local_boost_rate
     )
 {
+    if( checkSkip() ) {
+        return;
+    }
     if( m_rows > 0 ) {
         fprintf(m_file, ",\n");
     }
@@ -121,8 +130,6 @@ namespace {
         // Maximum number of points kept in memory before being flushed
         static constexpr int64_t BATCH_SIZE = 1 << 16;
 
-        const int m_skip;
-        int m_skip_cnt;
         void flush();
 
         std::shared_ptr<arrow::Schema>               m_schema;
@@ -142,8 +149,7 @@ namespace {
 }
 
 SimOuputParquet::SimOuputParquet(const std::string& name, int skip) :
-    m_skip(skip),
-    m_skip_cnt(skip)
+    SimOuput(skip)
 {
     auto sink = arrow::io::FileOutputStream::Open(name);
     throwOnError(sink.status(), "Cannot open file for parquet output");
@@ -206,12 +212,8 @@ void SimOuputParquet::recordPoint(
     money local_boost_rate
     )
 {
-    m_skip_cnt++;
-    if( m_skip_cnt < m_skip ) {
+    if( checkSkip() )
         return;
-    }
-    m_skip_cnt = 0;
-    
     // NOTE: 2-coin specific
     const int a = 0;
     const int b = 1;
