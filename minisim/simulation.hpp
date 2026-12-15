@@ -166,7 +166,7 @@ public:
     virtual money computeY(const AMMState& st, money x, int i, int j) const = 0;
 
 
-    // Find AMM state with given price while maintaining invarian (on
+    // Find AMM state with given price while maintaining invariant (on
     // curve trade).
     void computeStateForPrice(const AMMState& st0, money P, AMMState& st) const;
     // Find AMM state when marginal price with fee applied is equal
@@ -182,7 +182,7 @@ public:
 
 
     // Find AMM state with given price (reduced by price scale) while
-    // maintaining invarian (on curve trade).
+    // maintaining invariant (on curve trade).
     virtual void computeXPforP(const AMMState& st, money P, TokensXP& x) const = 0;
     // Find AMM state when marginal price (reduced by price scale)
     // with fee applied is equal to provided one. Solution preserves
