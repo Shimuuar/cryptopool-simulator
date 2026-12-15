@@ -448,7 +448,7 @@ int main(int argc, char **argv) {
     std::string result_file;
     std::string out_json;
     std::string out_parquet;
-    int out_skip = 1;
+    int out_skip = -1;
     // Parse command line arguments using getopt
     {
         static const option long_opts[] = {
@@ -519,6 +519,15 @@ int main(int argc, char **argv) {
         double wall_time_start = get_wall_time();
         WorkQueue work_queue(param_threads);
         JSON result = jin;
+        // Read out_skip from configuration if not specified on command line
+        if( out_skip == -1 ) {
+            if( jin.contains("out_skip") ) {
+                out_skip = jin["out_skip"];
+            } else {
+                out_skip = 1;
+            }
+        }
+        //
         for (int i = 0; i < configurations; i++) {
             std::unique_ptr<SimulationTask> task = std::make_unique<SimulationTask>(&result);
             task->num       = i;
