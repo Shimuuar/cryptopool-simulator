@@ -20,11 +20,9 @@ def _():
     return (
         Assignment,
         Eq,
-        Function,
         Rational,
         Symbol,
         TopologicalSorter,
-        cosh,
         create_expand_pow_optimization,
         exp,
         mo,
@@ -42,7 +40,7 @@ def _(sy):
     x,y,s,t,Q,P,R,A,B,D,alpha,gam,n = sy.symbols(r'x y s t Q \bar{P} R A B D \alpha \gamma n', real=True, positive=True)
     phi,Rdot,Rddot = sy.symbols(r'\phi \dot{R} \ddot{R}', real=True)
     dx,dy,a,b = sy.symbols(r'dx dy a b', real=True)
-    return A, B, D, Q, R, Rddot, Rdot, a, b, dy, phi, s, x, y
+    return A, D, Q, a, b, dy, phi, s, x, y
 
 
 @app.cell(hide_code=True)
@@ -315,113 +313,6 @@ def _(curve_xy, y):
 def _(mo):
     mo.md(r"""
     # Solving $x$,$y$ for $\bar{P}$,$D$
-
-    Expression for P expressed in $x$ and $y$ variables is terribly large and not convenient. It's easier to work using different variables:
-
-    $$s=\sqrt{xy}\qquad\phi=\frac{1}{2}\log\frac{x}{y}$$
-
-    We can easily obtain solution for $s^2$ in form
-
-    $$s^2 = \frac{1}{4}(1 - R(\phi))$$
-    """)
-    return
-
-
-@app.cell
-def _(A, B, Q, cosh, curve_new, phi, s, solve):
-    s2_phi, = solve(curve_new.subs({Q: cosh(phi), A**2: 1-B}), s**2)
-    s2_phi
-    return (s2_phi,)
-
-
-@app.cell
-def _(s2_phi):
-    R_phi = -(4*(s2_phi - 0.25)).simplify()
-    R_phi
-    return (R_phi,)
-
-
-@app.cell
-def _(R_phi, phi):
-    Rdot_phi = R_phi.diff(phi).simplify().trigsimp()
-    #Rdot_phi = sympy.expand_trig(Rdot_phi).trigsimp()
-    Rdot_phi
-    return (Rdot_phi,)
-
-
-@app.cell
-def _(Rdot_phi, phi, sympy):
-    Rddot_phi = Rdot_phi.diff(phi).simplify()
-    Rddot_phi = sympy.expand_trig(Rddot_phi).trigsimp()
-    Rddot_phi
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    It's known that we can write AMM price in form:
-
-    $$\bar{P}
-    = pe^{2\phi}\frac{s+\dot{s}}{s-\dot{s}}
-    = pe^{2\phi}\frac{2s^2+ds^2/d\phi}{2s^2-ds^2/d\phi}$$
-
-    Or after substututing $R$:
-
-    $$\bar{P} = p e^{2\phi} \frac{1 - R - \dot{R}/2}{1 - R + \dot{R}/2}$$
-    """)
-    return
-
-
-@app.cell
-def _(Function):
-    fR = Function("R")
-    return (fR,)
-
-
-@app.cell
-def _(fR, phi):
-    RR = fR(phi)
-    return (RR,)
-
-
-@app.cell
-def _(RR, exp, phi):
-    p1 = exp(2*phi) * (1 - RR - RR.diff(phi)/2) / (1 - RR + RR.diff(phi)/2)
-    p1
-    return (p1,)
-
-
-@app.cell
-def _(R, RR, Rddot, Rdot, p1, phi):
-    dp1 = p1.diff(phi).subs({
-        RR.diff(phi).diff(phi): Rddot,
-        RR.diff(phi): Rdot,
-        RR: R,
-    }).simplify()
-    dp1
-    return (dp1,)
-
-
-@app.cell
-def _():
-    return
-
-
-@app.cell
-def _():
-    return
-
-
-@app.cell
-def _():
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    # Solving $x$,$y$ for $\bar{P}$,$D$
     We know expression for price:
 
     $$P = \frac{\partial J/\partial y}{\partial J/\partial x}$$
@@ -567,14 +458,6 @@ def _(codegen_c, cse_dict, dct_CSE, dy, manual_CSE, newton_step_xy):
 def _(Symbol, codegen_c, cse_dict, dct_CSE, manual_CSE, price_no_D):
     print(
         codegen_c(cse_dict(dct_CSE | {Symbol('P'): manual_CSE(price_no_D)} ))
-    )
-    return
-
-
-@app.cell
-def _(Rddot, Rdot, Symbol, codegen_c, cse_dict, dp1, phi):
-    print(
-        codegen_c(cse_dict({Symbol('dP'): dp1.subs({Rdot:Symbol('Rdot'), Rddot:Symbol('Rddot'),phi:Symbol('phi')})} ))
     )
     return
 
