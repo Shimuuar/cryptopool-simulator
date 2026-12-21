@@ -13,15 +13,18 @@ def _():
     import matplotlib.pyplot as plt
     import numpy as np
     #--
-    from sympy import sqrt,Eq,solve,exp,sin,cos,tan,diff,cosh,acosh,series,pi,idiff,Rational,oo
+    from sympy import sqrt,Eq,solve,exp,log,sin,cos,tan,diff,sinh,cosh,acosh,series,pi,idiff,Rational,oo,Symbol,Function
     from sympy.codegen.ast import Assignment,Declaration
     from sympy.codegen.rewriting import create_expand_pow_optimization
 
     return (
         Assignment,
         Eq,
+        Function,
         Rational,
+        Symbol,
         TopologicalSorter,
+        cosh,
         create_expand_pow_optimization,
         exp,
         mo,
@@ -36,10 +39,10 @@ def _():
 
 @app.cell
 def _(sy):
-    x,y,s,t,Q,P,R,A,D,alpha,gam,n = sy.symbols(r'x y s t Q \bar{P} R A D \alpha \gamma n', real=True, positive=True)
-    phi = sy.symbols(r'\phi', real=True)
+    x,y,s,t,Q,P,R,A,B,D,alpha,gam,n = sy.symbols(r'x y s t Q \bar{P} R A B D \alpha \gamma n', real=True, positive=True)
+    phi,Rdot,Rddot = sy.symbols(r'\phi \dot{R} \ddot{R}', real=True)
     dx,dy,a,b = sy.symbols(r'dx dy a b', real=True)
-    return A, D, Q, a, b, dy, phi, s, x, y
+    return A, B, D, Q, R, Rddot, Rdot, a, b, dy, phi, s, x, y
 
 
 @app.cell(hide_code=True)
@@ -76,7 +79,7 @@ def _(Rational, x, y):
 @app.cell
 def _(Eq):
     def dict2Eq(d:dict) -> list[Eq]:
-        "Convert dictionary (as retruend by solve) into list of equalities"
+        "Convert dictionary (as returend by solve) into list of equalities"
         return [Eq(k,v) for k,v in d.items()]
 
     return (dict2Eq,)
@@ -145,7 +148,7 @@ def _(mo):
     We can now write asymptotics for desired curve:
 
     $$
-    \lim_{Q\to\infty}(s) = A/2
+    \lim_{Q\to\infty}(s) = \frac{A}{2}
     \qquad
     s(Q) \approx \frac{1}{2Q} \quad \rm{when}\,\, Q\approx1
     $$
@@ -163,7 +166,7 @@ def _(mo):
     $$\left\{\begin{aligned}
     f(1) &= 1\\
     f'(1) &= 1\\
-    \lim_{x\to\infty}f(x) &= \frac{1}{A^2}
+    \lim_{x\to\infty}f(x) &= \frac{1}{(1-A)^2}
     \end{aligned}\right.$$
 
     Rational function could work as good candidate
@@ -173,7 +176,7 @@ def _(mo):
 
 @app.cell
 def _(A, a, b, x):
-    f_candidate = (a+x)/(b + A**2*x)
+    f_candidate = (a+x)/(b + (A)**2*x)
     f_candidate
     return (f_candidate,)
 
@@ -189,9 +192,9 @@ def _(Eq, a, b, dict2Eq, f_candidate, solve, x):
 
 
 @app.cell
-def _(A, Q, Rational, f_candidate, root_ab, s, x):
+def _(Q, Rational, f_candidate, root_ab, s, x):
     curve_new = f_candidate.subs(root_ab).subs(x,Q**2)*s**2 - Rational(1,4)
-    curve_new = (curve_new * (A**2*Q**2 - 2*A**2 + 1)).simplify()
+    curve_new = (curve_new * curve_new.as_numer_denom()[1]).simplify()
     curve_new
     return (curve_new,)
 
@@ -201,6 +204,11 @@ def _(curve_new, dct_sQ_xy, x, y):
     curve_xy = (curve_new.subs(dct_sQ_xy) * 16*x*y).simplify()
     curve_xy
     return (curve_xy,)
+
+
+@app.cell
+def _():
+    return
 
 
 @app.cell(hide_code=True)
@@ -258,14 +266,6 @@ def _(curve_xy, x, y):
     return (price_no_D,)
 
 
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    Let study asymptotic behavior
-    """)
-    return
-
-
 @app.cell
 def _(exp, phi, price_no_D, s, x, y):
     price_phi = price_no_D.subs({
@@ -274,6 +274,14 @@ def _(exp, phi, price_no_D, s, x, y):
     }).simplify()
     price_phi
     return (price_phi,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Let study asymptotic behavior
+    """)
+    return
 
 
 @app.cell
@@ -301,6 +309,113 @@ def _(curve_xy, y):
     newton_step_xy = -(curve_xy / curve_xy.diff(y)).simplify()
     newton_step_xy
     return (newton_step_xy,)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    # Solving $x$,$y$ for $\bar{P}$,$D$
+
+    Expression for P expressed in $x$ and $y$ variables is terribly large and not convenient. It's easier to work using different variables:
+
+    $$s=\sqrt{xy}\qquad\phi=\frac{1}{2}\log\frac{x}{y}$$
+
+    We can easily obtain solution for $s^2$ in form
+
+    $$s^2 = \frac{1}{4}(1 - R(\phi))$$
+    """)
+    return
+
+
+@app.cell
+def _(A, B, Q, cosh, curve_new, phi, s, solve):
+    s2_phi, = solve(curve_new.subs({Q: cosh(phi), A**2: 1-B}), s**2)
+    s2_phi
+    return (s2_phi,)
+
+
+@app.cell
+def _(s2_phi):
+    R_phi = -(4*(s2_phi - 0.25)).simplify()
+    R_phi
+    return (R_phi,)
+
+
+@app.cell
+def _(R_phi, phi):
+    Rdot_phi = R_phi.diff(phi).simplify().trigsimp()
+    #Rdot_phi = sympy.expand_trig(Rdot_phi).trigsimp()
+    Rdot_phi
+    return (Rdot_phi,)
+
+
+@app.cell
+def _(Rdot_phi, phi, sympy):
+    Rddot_phi = Rdot_phi.diff(phi).simplify()
+    Rddot_phi = sympy.expand_trig(Rddot_phi).trigsimp()
+    Rddot_phi
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    It's known that we can write AMM price in form:
+
+    $$\bar{P}
+    = pe^{2\phi}\frac{s+\dot{s}}{s-\dot{s}}
+    = pe^{2\phi}\frac{2s^2+ds^2/d\phi}{2s^2-ds^2/d\phi}$$
+
+    Or after substututing $R$:
+
+    $$\bar{P} = p e^{2\phi} \frac{1 - R - \dot{R}/2}{1 - R + \dot{R}/2}$$
+    """)
+    return
+
+
+@app.cell
+def _(Function):
+    fR = Function("R")
+    return (fR,)
+
+
+@app.cell
+def _(fR, phi):
+    RR = fR(phi)
+    return (RR,)
+
+
+@app.cell
+def _(RR, exp, phi):
+    p1 = exp(2*phi) * (1 - RR - RR.diff(phi)/2) / (1 - RR + RR.diff(phi)/2)
+    p1
+    return (p1,)
+
+
+@app.cell
+def _(R, RR, Rddot, Rdot, p1, phi):
+    dp1 = p1.diff(phi).subs({
+        RR.diff(phi).diff(phi): Rddot,
+        RR.diff(phi): Rdot,
+        RR: R,
+    }).simplify()
+    dp1
+    return (dp1,)
+
+
+@app.cell
+def _():
+    return
+
+
+@app.cell
+def _():
+    return
+
+
+@app.cell
+def _():
+    return
 
 
 @app.cell(hide_code=True)
@@ -375,13 +490,13 @@ def _(sy):
 def _(Expr, Symbol, sympy):
     def cse_dict(dct: dict[Symbol, Expr]) -> dict[Symbol, Expr]:
         "Perform CSE on RHS of dictionary and return new dictionary"
-        new,rhs = sympy.cse(list(dct.values()))
+        new,rhs = sympy.cse(list(dct.values()), symbols=sympy.numbered_symbols('tmp_'))
         r = {k:v for k,v in zip(dct, rhs)}
         for k,v in new:
             r[k] = v
         return r
 
-    return
+    return (cse_dict,)
 
 
 @app.cell
@@ -441,28 +556,39 @@ def _(D2, codegen_c, dct_CSE, manual_CSE, root_D2):
 
 
 @app.cell
-def _(codegen_c, dct_CSE, dy, manual_CSE, newton_step_xy):
+def _(codegen_c, cse_dict, dct_CSE, dy, manual_CSE, newton_step_xy):
     print(
-        codegen_c(dct_CSE | {dy: manual_CSE(newton_step_xy)} )
+        codegen_c(cse_dict(dct_CSE | {dy: manual_CSE(newton_step_xy)} ))
     )
     return
 
 
 @app.cell
-def _(codegen_c, dct_CSE, dy, manual_CSE, price_no_D):
+def _(Symbol, codegen_c, cse_dict, dct_CSE, manual_CSE, price_no_D):
     print(
-        codegen_c(dct_CSE | {dy: manual_CSE(price_no_D)} )
+        codegen_c(cse_dict(dct_CSE | {Symbol('P'): manual_CSE(price_no_D)} ))
     )
-
     return
 
 
 @app.cell
-def _(codegen_c, dP_dx, dct_CSE, dy, manual_CSE):
+def _(Rddot, Rdot, Symbol, codegen_c, cse_dict, dp1, phi):
     print(
-        codegen_c(dct_CSE | {dy: manual_CSE(dP_dx)} )
+        codegen_c(cse_dict({Symbol('dP'): dp1.subs({Rdot:Symbol('Rdot'), Rddot:Symbol('Rddot'),phi:Symbol('phi')})} ))
     )
+    return
 
+
+@app.cell
+def _():
+    return
+
+
+@app.cell
+def _(Symbol, codegen_c, cse_dict, dP_dx, dct_CSE, manual_CSE):
+    print(
+        codegen_c(cse_dict(dct_CSE | {Symbol('dP_dx'): manual_CSE(dP_dx)} ))
+    )
     return
 
 
