@@ -319,6 +319,7 @@ TEST_P(CurveTest, DIsSymmetric) {
 namespace {
     Stableswap      stableswap_1(5);
     Stableswap      stableswap_2(50);
+    ConcentratedCP  concentratedcp_75(0.75);
     ConstantProduct constant_prod;
 
     FlatFee fee_flat_0(0,0);
@@ -328,6 +329,7 @@ namespace {
     auto param_curve = testing::Values(
         &stableswap_1,
         &stableswap_2,
+        &concentratedcp_75,
         &constant_prod
     );
 
@@ -343,8 +345,10 @@ namespace {
             name = "Stableswap_A" + std::to_string(stableswap->A);
         } else if (dynamic_cast<const ConstantProduct*>(curve)) {
             name = "ConstantProduct";
+        } else if (const auto* ccp = dynamic_cast<const ConcentratedCP*>(curve)) {
+            name = "ConcentratedCP_A" + std::to_string(ccp->A);
         } else {
-            throw std::runtime_error("Fix pretty printer");
+            throw std::runtime_error("Fix pretty printer for curves");
         }
         for(char& c : name) {
             if (c != '_' && !std::isalnum(c)) {
@@ -362,7 +366,7 @@ namespace {
         if( dynamic_cast<const StdFee*>(fee) ) {
             return "StdFee";
         }
-        throw std::runtime_error("Fix pretty printer");
+        throw std::runtime_error("Fix pretty printer for fees");
     }
 }
 
