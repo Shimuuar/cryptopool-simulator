@@ -120,7 +120,7 @@ WorkQueue::Impl::Impl(int n_threads) :
     threads(n_threads),
     params(n_threads)
 {
-    pthread_mutex_init(&lock_queue,        nullptr);
+    pthread_mutex_init(&lock_queue,  nullptr);
     pthread_mutex_init(&lock_result, nullptr);
 }
 
@@ -136,7 +136,7 @@ static void* worker(void* dat) {
     while(true) {
         std::shared_ptr<Workload> worker;
         {
-            TakenMutex(param->lock_queue);
+            TakenMutex mutex(param->lock_queue);
             if( param->queue->empty() ) {
                 return nullptr;
             }
@@ -155,7 +155,7 @@ static void* worker(void* dat) {
         }
         // Finalization
         {
-            TakenMutex(param->lock_result);
+            TakenMutex mutex(param->lock_result);
             worker->fini();
         }
     }
