@@ -3,6 +3,7 @@
 #include "sim-data.hpp"
 #include "sim-json.hpp"
 #include "sim-output.hpp"
+#include "arbitrageur.hpp"
 
 #include <getopt.h>
 #include <iostream>
@@ -74,7 +75,8 @@ struct Trader {
         gas_fee(jconf["gas_fee"]),
         curve(    Curve::make(jconf["curve"])),
         fee_model(Fee::  make(jconf["fee"])),
-        state0(jconf["D"], p0)
+        state0(jconf["D"], p0),
+        arb(jconf)
     {
         if( !curve ) {
             throw std::runtime_error("Failed to initialize curve");
@@ -120,6 +122,7 @@ struct Trader {
     std::unique_ptr<Curve> curve;
     std::unique_ptr<Fee>   fee_model;
     AMMState state0;
+    Arbitrageur arb;
 };
 
 
@@ -233,7 +236,8 @@ void Trader::simulate(const TradeDataArray *test_data,
         };
 
         // Attempt to make arbitrage trade
-        {
+        arb.beginStep(d.t, state.amm);
+        for (int turn = 0; turn < arb.turns(); turn++) {
             AMMState st_after; // State after on-curve trade 
             bool arb_trade = curve->computeStateForPriceFee(state.amm, d.price, *fee_model, st_after, ext_fee);
             if( arb_trade ) {
@@ -249,6 +253,10 @@ void Trader::simulate(const TradeDataArray *test_data,
                         trade = Trade(d.volume, 1, 0, state.amm, *curve);
                     }
                 }
+                // Trader model: share of the need actually traded (1 = ideal arbitrageur)
+                const money share = arb.share(turn, ArbGap{d.t, d.price, state, trade, *curve, *fee_model});
+                if( share <= 0 ) continue;
+                if( share < 1 ) trade = Trade(share * trade.buy, trade.i_buy, trade.i_sell, state.amm, *curve);
                 Trade        trade_fee   = trade.applyFee(fee_model->computeTradeFee(state.amm, trade));
                 FullAMMState state_trade = FullAMMState(state, trade_fee, *curve);
                 xcp_profit += (state_trade.xcp - state.xcp) / initial_state.xcp;
