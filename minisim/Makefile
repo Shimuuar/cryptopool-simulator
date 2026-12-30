@@ -26,12 +26,14 @@ LIB_SRC = \
 	sim-threading.cpp		\
 	sim-data.cpp			\
 	sim-json.cpp			\
-	sim-output.cpp
+	sim-output.cpp			\
+	arbitrageur.cpp
 VENDORED_SRC = \
 	simdjson.cpp
 TEST_SRC = \
 	test/test.cpp			\
-	test/test_stableswap.cpp
+	test/test_stableswap.cpp	\
+	test/test_arbitrageur.cpp
 
 LIB_OBJ  = \
 	$(patsubst %,      build/%.o,      $(LIB_SRC))	\
